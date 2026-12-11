@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CesiumJS Certification Part 1</title>
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.133/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.133/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <style>
+      html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      left: auto;
+      background: rgba(0,0,0,0.75);
+      color: #ffffff;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: sans-serif;
+      z-index: 2;
+      font-size: 12px;
+    }
+
+    #mission-panel {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 1000;
+      width: 285px;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 15px;
+      color: white;
+      background: rgba(15, 25, 40, 0.94);
+      border: 1px solid rgba(100, 200, 220, 0.5);
+      border-radius: 10px;
+      font-family: Arial, sans-serif;
+     font-size: 13px;
+    }
+
+    #mission-panel h2 {
+      font-size: 19px;
+      margin-top: 0;
+    }
+
+    #mission-panel .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    #mission-panel button {
+      flex: 1;
+      padding: 8px;
+      cursor: pointer;
+      background: #164d65;
+      border: 1px solid #38a8c5;
+      color: white;
+      border-radius: 5px;
+    }
+
+    #mission-panel button:hover {
+      background: #237995;
+    }
+
+    #mission-panel hr {
+      border: 0;
+      border-top: 1px solid #405263;
+      margin: 14px 0;
+    }
+
+    #mission-log {
+      max-height: 100px;
+      overflow-y: auto;
+      color: #a9d9e8;
+      font-size: 11px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 600px) {
+      #mission-panel {
+        width: 230px;
+        max-height: 65vh;
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+      <div id="mission-panel">
+      <h2>FireSAT Mission Control</h2>
+
+      <div class="row">
+      <strong>MISSION STATUS</strong>
+       <span id="mission-status">Initializing</span>
+      </div>
+      <hr>
+
+      <strong>GEOSPATIAL ANALYSIS</strong>
+      <div class="row">
+        Sensor:
+        <span id="sensor-status">Searching</span>
+      </div>
+
+      <div class="row">
+        Target Distance:
+        <span id="target-distance">--</span>
+      </div>
+
+      <div class="row">
+        Elevation Angle:
+        <span id="elevation-angle">--</span>
+      </div>
+      <hr>
+
+      <strong>MISSION NAVIGATION</strong>
+      <div class="row">
+        <button id="camera-satellite">Satellite</button>
+        <button id="camera-wildfire">Wildfire</button>
+      </div>
+
+      <div class="row">
+    <button id="camera-station">Station</button>
+    <button id="camera-overview">Overview</button>
+      </div>
+
+      <div class="row">
+        <button id="camera-reset">Reset Camera</button>
+      </div>
+      <hr>
+
+      <strong>3D ENVIRONMENT</strong>
+      <div class="row">
+        <label>
+            <input type="checkbox" id="buildings-toggle">
+            3D Buildings
+        </label>
+      </div>
+      <hr>
+      <div class="row">
+         <label>
+         <input type="checkbox" id="sensor-toggle" checked>
+          Sensor Monitoring
+          </label>
+      </div>
+      <strong>MISSION EVENT LOG</strong>
+      <div id="mission-log"></div>
+      <div class="overlay">
+      <div class="row">
+      <strong>Satellite Parameters</strong>
+      </div>
+
+      <div class="row">
+        Orbit Altitude (km):
+        <input
+          id="altitude_km"
+          type="number"
+          value="550"
+          min="300"
+          max="1000"
+          step="25">
+      </div>
+
+      <div class="row">
+        Orbital Period:
+        <span id="orbital_period">95.5 minutes</span>
+      </div>
+
+      <div class="row">
+        Orbit Radius:
+        <span id="orbit_radius">6921 km</span>
+      </div>
+      CesiumJS Certification<br>
+      <br>
+      <!-- INPUT EDITS BELOW: author name -->
+      Written by Matthew Smith<br>
+    </div>
+    <script type="module">
+      // INPUT EDITS BELOW: Cesium access token
+      Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6ImVRZmwxS3hHaGJIR2ZaZGYiLCJqdGkiOiIzNGVjNWRhYi04MzI1LTQ1ZjItYTAzOC1jYzRkZTViZWVkOGQiLCJpZCI6NTAwMzQ5LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3ODk3NTc1NDJ9.5wDU1g8WIULJuhhFQTCZbjWU1H2-tJtnlhG2FOJWFvQ';
+      const viewer = new Cesium.Viewer("cesiumContainer", {
+        shouldAnimate: true,
+        navigationInstructionsInitiallyVisible: false,
+        terrain: Cesium.Terrain.fromWorldTerrain(),
+      });
+      viewer.scene.globe.enableLighting = true;
+      // INPUT EDITS BELOW: your computer-aided space mission analysis app
+      // 3D TILES INTEGRATION
+      let buildingsTileset = null;
+      async function loadBuildings() {
+        try {
+
+          buildingsTileset =
+            await Cesium.createOsmBuildingsAsync();
+
+          viewer.scene.primitives.add(
+            buildingsTileset
+          );
+
+          buildingsTileset.show =
+            document.getElementById("buildings-toggle").checked;
+
+          console.log("3D Buildings loaded successfully.");
+
+        } catch (error) {
+
+          console.error("3D Buildings loading failed:", error);
+
+          addMissionEvent(
+            "3D Buildings could not be loaded"
+          );
+
+        }
+
+      }
+
+      loadBuildings();
+      document.getElementById("buildings-toggle")
+        .addEventListener("change", function() {
+
+          if (buildingsTileset) {
+            buildingsTileset.show = this.checked;
+          }
+
+        });
+      // FireSAT Mission 
+      const earthEllipsoid = Cesium.Ellipsoid.WGS84;
+      const earthEquatorialRadius =
+        Cesium.Ellipsoid.WGS84.maximumRadius;
+      const earthPolarRadius =
+        Cesium.Ellipsoid.WGS84.minimumRadius;
+      const earthRotationRate =
+        7.2921150e-5;
+      let altitude = 550000;
+      const mu = 3.986004418e14;
+      let orbitRadius = earthEquatorialRadius + altitude;
+      let orbitalPeriod =
+        2 * Math.PI * Math.sqrt(
+          Math.pow(orbitRadius, 3) / mu
+        );
+
+      // Target: Sierra Nevada Foothills, California
+      const fireLongitude = -121.0769;
+      const fireLatitude = 38.8966;
+
+      // Ground station near Sacramento, California
+      const stationLongitude = -121.4944;
+      const stationLatitude = 38.5816;
+      const inclination = Cesium.Math.toRadians(53);
+
+      
+      // Simulation clock
+      const start = Cesium.JulianDate.now();
+      viewer.clock.startTime = start.clone();
+      viewer.clock.stopTime = Cesium.JulianDate.addSeconds(
+        start,
+        orbitalPeriod * 10,
+        new Cesium.JulianDate()
+      );
+
+      viewer.clock.currentTime = start.clone();
+      viewer.clock.clockRange = Cesium.ClockRange.LOOP_STOP;
+      viewer.clock.multiplier = 120;
+      viewer.clock.shouldAnimate = true;
+      viewer.timeline.zoomTo(
+        viewer.clock.startTime,
+        viewer.clock.stopTime
+      );
+
+
+      // FireSat Orbit
+      const targetLatitudeRadians =
+        Cesium.Math.toRadians(fireLatitude);
+
+      const targetLongitudeRadians =
+        Cesium.Math.toRadians(fireLongitude);
+
+      // Pass over target wildfire area
+      const targetPhase = Math.asin(
+        Math.sin(targetLatitudeRadians) /
+        Math.sin(inclination)
+      );
+
+      // Orbit orientation
+      const longitudeOffset =
+        targetLongitudeRadians -
+        Math.atan2(
+          Math.cos(inclination) * Math.sin(targetPhase),
+          Math.cos(targetPhase)
+        );
+
+      // Calculate orbit positions
+      function getOrbitPositionFromPhase(phase) {
+        const latitude = Math.asin(
+          Math.sin(inclination) * Math.sin(phase)
+        );
+
+        const longitude =
+          longitudeOffset +
+          Math.atan2(
+            Math.cos(inclination) * Math.sin(phase),
+            Math.cos(phase)
+          );
+
+        return Cesium.Cartesian3.fromRadians(
+          Cesium.Math.negativePiToPi(longitude),
+          latitude,
+          altitude
+        );
+      }
+
+      // Satellite position at simulation time
+      function getSatellitePosition(time) {
+        const elapsed = Cesium.JulianDate.secondsDifference(
+          time,
+          start
+        );
+
+        const phase =
+          targetPhase +
+          2 * Math.PI * elapsed / orbitalPeriod;
+
+        return getOrbitPositionFromPhase(phase);
+      }
+
+      // Drawing the orbit
+      const orbitPoints = [];
+      const numberOfOrbitPoints = 1440;
+      function updateOrbitTrajectory() {
+        orbitPoints.length = 0;
+        for (let i = 0; i <= numberOfOrbitPoints; i++) {
+          const phase =
+            2 * Math.PI * i / numberOfOrbitPoints;
+
+          orbitPoints.push(
+            getOrbitPositionFromPhase(phase)
+          );
+        }
+      }
+
+      updateOrbitTrajectory();
+      viewer.entities.add({
+        name: "FireSAT Orbital Trajectory",
+        polyline: {
+          positions: new Cesium.CallbackProperty(
+            () => orbitPoints,
+            false
+          ),
+          width: 3,
+          material: new Cesium.PolylineGlowMaterialProperty({
+            glowPower: 0.12,
+            color: Cesium.Color.CYAN
+          }),
+          arcType: Cesium.ArcType.NONE
+        }
+      });
+
+      // FireSat Model
+      const satellitePosition = new Cesium.CallbackProperty(
+        getSatellitePosition,
+        false
+      );
+
+      const satellite = viewer.entities.add({
+        name: "FireSAT-1",
+        position: satellitePosition,
+        orientation: new Cesium.VelocityOrientationProperty(
+          satellitePosition
+        ),
+
+        model: {
+          uri: "./models/firesat.glb",
+          scale: 1000,
+          minimumPixelSize: 48,
+          maximumScale: 100000,
+          runAnimations: true
+        },
+
+        label: {
+          text: "FireSAT-1",
+          font: "14px sans-serif",
+          fillColor: Cesium.Color.WHITE,
+          pixelOffset: new Cesium.Cartesian2(0, -35),
+          distanceDisplayCondition:
+            new Cesium.DistanceDisplayCondition(0, 5000000)
+        }
+      });
+      
+      // User-driven input
+      const altitudeSlider =
+        document.getElementById("altitude_km");
+
+      const periodDisplay =
+        document.getElementById("orbital_period");
+
+      const radiusDisplay =
+        document.getElementById("orbit_radius");
+
+      altitudeSlider.addEventListener("change", function() {
+
+        const newAltitude = Number(this.value);
+
+        if (!Number.isFinite(newAltitude) ||
+            newAltitude < 300 ||
+            newAltitude > 1000) {
+
+          alert("Enter an altitude between 300 and 1000 km.");
+          this.value = altitude / 1000;
+          return;
+        }
+
+        // Convert km to m
+        altitude = newAltitude * 1000;
+
+        // Recalculate WGS84 reference orbit radius
+        orbitRadius = earthEquatorialRadius + altitude;
+
+        // Recalculate orbital period
+        orbitalPeriod =
+          2 * Math.PI * Math.sqrt(
+            Math.pow(orbitRadius, 3) / mu
+          );
+
+        // Update orbital trajectory
+        updateOrbitTrajectory();
+
+        // Update simulation clock
+        viewer.clock.stopTime =
+          Cesium.JulianDate.addSeconds(
+            start,
+            orbitalPeriod * 10,
+            new Cesium.JulianDate()
+          );
+
+        viewer.timeline.zoomTo(
+          viewer.clock.startTime,
+          viewer.clock.stopTime
+        );
+
+        // Update displayed values
+        periodDisplay.textContent =
+          (orbitalPeriod / 60).toFixed(2) + " minutes";
+
+        radiusDisplay.textContent =
+          (orbitRadius / 1000).toFixed(0) + " km";
+
+        viewer.scene.requestRender();
+
+      });
+
+      
+      // Wildfire Target
+      const wildfire = viewer.entities.add({
+        name: "Simulated Wildfire - Sierra Nevada Foothills",
+        position: Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude
+        ),
+        point: {
+          pixelSize: 14,
+          color: Cesium.Color.ORANGERED,
+          outlineColor: Cesium.Color.YELLOW,
+          outlineWidth: 3
+        },
+        label: {
+          text: "Simulated Wildfire",
+          font: "14px sans-serif",
+          fillColor: Cesium.Color.ORANGERED,
+          pixelOffset: new Cesium.Cartesian2(0, -22)
+        }
+      });
+ 
+
+      // Wildfire Sensor
+      viewer.entities.add({
+        name: "Wildfire Observation Sensor",
+        position: Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude,
+          0
+        ),
+
+        model: {
+          uri: "./models/observation-sensor.glb",
+          scale: 1,
+          minimumPixelSize: 24,
+          maximumScale: 10000
+        },
+
+        label: {
+          text: "Observation Sensor",
+          font: "12px sans-serif",
+          fillColor: Cesium.Color.ORANGE,
+          pixelOffset: new Cesium.Cartesian2(0, -30)
+        }
+      });
+
+
+      // Analysis area (15 km fixed)
+      viewer.entities.add({
+        name: "Wildfire Analysis Area",
+        position: Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude
+        ),
+        ellipse: {
+          semiMajorAxis: 15000,
+          semiMinorAxis: 15000,
+          material: Cesium.Color.ORANGERED.withAlpha(0.25),
+          outline: true,
+          outlineColor: Cesium.Color.ORANGERED
+        }
+      });
+
+
+      // Wildfire position using WGS84
+      const wildfirePosition =
+        Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude,
+          0,
+          earthEllipsoid
+        );
+
+      // Sensor field of view
+      const sensorHalfAngle =
+        Cesium.Math.toRadians(30);
+
+      let sensorEnabled = true;
+      let observationDetected = false;
+
+      let targetDistance = 0;
+      let elevationAngle = 0;
+
+      // Calculate satellite observation geometry
+      function calculateObservation(time) {
+
+        const satellitePos =
+          getSatellitePosition(time);
+
+        // Direction from satellite to wildfire
+        const lineOfSight =
+          Cesium.Cartesian3.subtract(
+            wildfirePosition,
+            satellitePos,
+            new Cesium.Cartesian3()
+          );
+
+        targetDistance =
+          Cesium.Cartesian3.magnitude(lineOfSight);
+
+        const direction =
+          Cesium.Cartesian3.normalize(
+            lineOfSight,
+            new Cesium.Cartesian3()
+          );
+
+        // Local vertical at wildfire
+        const localUp =
+          earthEllipsoid.geodeticSurfaceNormal(
+            wildfirePosition,
+            new Cesium.Cartesian3()
+          );
+
+        // Calculate elevation angle
+        const groundToSatellite =
+            Cesium.Cartesian3.subtract(
+                satellitePos,
+                wildfirePosition,
+                new Cesium.Cartesian3()
+            );
+
+        const groundToSatelliteDirection =
+            Cesium.Cartesian3.normalize(
+                groundToSatellite,
+                new Cesium.Cartesian3()
+            );
+
+        elevationAngle = Math.asin(
+            Cesium.Math.clamp(
+                Cesium.Cartesian3.dot(
+                    groundToSatelliteDirection,
+                    localUp
+                ),
+                -1,
+                1
+            )
+          );
+
+        // Satellite nadir direction
+        const nadirDirection =
+          Cesium.Cartesian3.negate(
+            Cesium.Cartesian3.normalize(
+              satellitePos,
+              new Cesium.Cartesian3()
+            ),
+            new Cesium.Cartesian3()
+          );
+
+        // Angle between nadir and target
+        const offNadirAngle =
+          Cesium.Cartesian3.angleBetween(
+            nadirDirection,
+            direction
+          );
+
+        // Determine target visibility
+        observationDetected =
+          sensorEnabled &&
+          elevationAngle > 0 &&
+          offNadirAngle <= sensorHalfAngle;
+
+        return observationDetected;
+      }
+
+      // Dynamic wildfire marker color
+      wildfire.point.color =
+        new Cesium.CallbackProperty((time) => {
+
+          calculateObservation(time);
+
+          return observationDetected
+            ? Cesium.Color.ORANGERED
+            : Cesium.Color.YELLOW;
+
+        }, false);
+
+      // Satellite to wildfire observation line
+      const observationLine =
+        viewer.entities.add({
+
+          name: "FireSAT Observation Link",
+
+          show: new Cesium.CallbackProperty((time) => {
+
+            calculateObservation(time);
+            return observationDetected;
+
+          }, false),
+
+          polyline: {
+
+            positions: new Cesium.CallbackProperty((time) => {
+
+              return [
+                getSatellitePosition(time),
+                wildfirePosition
+              ];
+
+            }, false),
+
+            width: 3,
+            material: Cesium.Color.ORANGERED,
+            arcType: Cesium.ArcType.NONE
+
+          }
+
+        });
+
+      // Moving sensor footprint
+      const sensorFootprint =
+        viewer.entities.add({
+
+          name: "FireSAT Sensor Footprint",
+
+          show: new Cesium.CallbackProperty(() => {
+            return sensorEnabled;
+          }, false),
+
+          position: new Cesium.CallbackProperty((time) => {
+
+            const satellitePos =
+              getSatellitePosition(time);
+
+            const cartographic =
+              Cesium.Cartographic.fromCartesian(
+                satellitePos,
+                earthEllipsoid
+              );
+
+            return Cesium.Cartesian3.fromRadians(
+              cartographic.longitude,
+              cartographic.latitude,
+              0,
+              earthEllipsoid
+            );
+
+          }, false),
+
+          ellipse: {
+
+            semiMajorAxis: altitude * Math.tan(sensorHalfAngle),
+            semiMinorAxis: altitude * Math.tan(sensorHalfAngle),
+
+            material: Cesium.Color.CYAN.withAlpha(0.15),
+
+            outline: true,
+            outlineColor: Cesium.Color.CYAN
+
+          }
+
+        });
+
+      // Mission Status and event log
+      const sensorStatusDisplay =
+        document.getElementById("sensor-status");
+
+      const distanceDisplay =
+        document.getElementById("target-distance");
+
+      const elevationDisplay =
+        document.getElementById("elevation-angle");
+
+      const missionStatusDisplay =
+        document.getElementById("mission-status");
+
+      const missionLog =
+        document.getElementById("mission-log");
+
+      // Add entries to mission event log
+      function addMissionEvent(message) {
+
+        const entry = document.createElement("div");
+
+        entry.textContent =
+          new Date().toLocaleTimeString() +
+          " - " + message;
+
+        missionLog.prepend(entry);
+
+      }
+
+      // Track changes in detection status
+      let previousDetectionState = null;
+
+      viewer.clock.onTick.addEventListener((clock) => {
+
+        calculateObservation(clock.currentTime);
+
+        sensorStatusDisplay.textContent =
+          observationDetected
+            ? "TARGET DETECTED"
+            : "SEARCHING";
+
+        sensorStatusDisplay.style.color =
+          observationDetected
+            ? "#ff7043"
+            : "#80d8ff";
+
+        missionStatusDisplay.textContent =
+          observationDetected
+            ? "Observation Active"
+            : "Monitoring";
+
+        distanceDisplay.textContent =
+          (targetDistance / 1000).toFixed(2) + " km";
+
+        elevationDisplay.textContent =
+          Cesium.Math.toDegrees(
+            elevationAngle
+          ).toFixed(2) + " degrees";
+
+        // Log detection transitions
+        if (previousDetectionState !== observationDetected) {
+
+          if (observationDetected) {
+
+            addMissionEvent(
+              "Wildfire detected by FireSAT-1"
+            );
+
+          } else if (previousDetectionState !== null) {
+
+            addMissionEvent(
+              "Wildfire outside observation footprint"
+            );
+
+          }
+
+          previousDetectionState = observationDetected;
+
+        }
+
+      });
+
+      // Sensor activation control
+      document.getElementById("sensor-toggle")
+        .addEventListener("change", function() {
+
+          sensorEnabled = this.checked;
+
+          addMissionEvent(
+            sensorEnabled
+              ? "Sensor monitoring enabled"
+              : "Sensor monitoring disabled"
+          );
+
+        });
+
+
+
+      // Ground Station model
+      viewer.entities.add({
+        name: "Ground Station Antenna",
+        position: Cesium.Cartesian3.fromDegrees(
+          stationLongitude,
+          stationLatitude,
+          0
+        ),
+
+        model: {
+          uri: "./models/ground-station.glb",
+          scale: 1,
+          minimumPixelSize: 32,
+          maximumScale: 10000
+        },
+
+        label: {
+          text: "Ground Station Antenna",
+          font: "12px sans-serif",
+          fillColor: Cesium.Color.LIME,
+          pixelOffset: new Cesium.Cartesian2(0, -30)
+        }
+      });
+
+
+      // Satellite Direction Vector
+      viewer.entities.add({
+        name: "Satellite Direction Vector",
+        polyline: {
+          positions: new Cesium.CallbackProperty((time) => {
+            const elapsed = Cesium.JulianDate.secondsDifference(
+              time,
+              start
+            );
+
+            const phase =
+              targetPhase +
+              2 * Math.PI * elapsed / orbitalPeriod;
+
+            return [
+              getOrbitPositionFromPhase(phase),
+              getOrbitPositionFromPhase(phase + 0.025)
+            ];
+          }, false),
+          width: 5,
+          material: new Cesium.PolylineGlowMaterialProperty({
+            glowPower: 0.2,
+            color: Cesium.Color.YELLOW
+          }),
+          arcType: Cesium.ArcType.NONE
+        }
+      });
+
+
+      // Camera
+      // Method 1: Track satellite
+      viewer.trackedEntity = undefined;
+
+      // Method 2: Fly to the wildfire using viewer.flyTo()
+      wildfire.description =
+        "Simulated wildfire target in the Sierra Nevada Foothills.";
+
+      // Method 3: Use viewer.camera.flyTo() for the ground station
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "1") {
+          viewer.trackedEntity = satellite;
+        }
+
+        if (event.key === "2") {
+          viewer.trackedEntity = undefined;
+          viewer.flyTo(wildfire, {
+            duration: 2,
+            offset: new Cesium.HeadingPitchRange(
+              0,
+              Cesium.Math.toRadians(-45),
+              60000
+            )
+          });
+        }
+
+        if (event.key === "3") {
+          viewer.trackedEntity = undefined;
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              stationLongitude,
+              stationLatitude,
+              120000
+            ),
+            duration: 2
+          });
+        }
+
+        if (event.key === "4") {
+          viewer.trackedEntity = undefined;
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              fireLongitude,
+              fireLatitude,
+              1500000
+            ),
+            duration: 2
+          });
+        }
+      });
+
+      // Interactive Camera
+      // Follow satellite
+      document.getElementById("camera-satellite")
+        .addEventListener("click", () => {
+
+          viewer.trackedEntity = satellite;
+
+        });
+
+      // Inspect wildfire
+      document.getElementById("camera-wildfire")
+       .addEventListener("click", () => {
+
+          viewer.trackedEntity = undefined;
+
+          viewer.flyTo(wildfire, {
+            duration: 2,
+            offset: new Cesium.HeadingPitchRange(
+              0,
+              Cesium.Math.toRadians(-45),
+              60000
+            )
+          });
+
+        });
+
+      // Inspect ground station
+      document.getElementById("camera-station")
+        .addEventListener("click", () => {
+
+          viewer.trackedEntity = undefined;
+
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              stationLongitude,
+              stationLatitude,
+              120000
+            ),
+            duration: 2
+          });
+
+        });
+
+      // Earth overview
+      document.getElementById("camera-overview")
+        .addEventListener("click", () => {
+
+          viewer.trackedEntity = undefined;
+
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              fireLongitude,
+              fireLatitude,
+              1500000
+            ),
+            duration: 2
+          });
+
+        });
+
+      // Reset camera
+      document.getElementById("camera-reset")
+        .addEventListener("click", () => {
+
+          viewer.trackedEntity = undefined;
+
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(
+              fireLongitude,
+              fireLatitude,
+              1500000
+            ),
+            duration: 2
+          });
+
+        });
+
+
+      // Mission Information
+      const info = viewer.entities.add({
+        name: "Mission Information",
+        position: Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude
+        ),
+        label: {
+          text:
+            "FireSAT Mission\\n" +
+            "Orbit altitude: 550 km\\n" +
+            "Period: " +
+            (orbitalPeriod / 60).toFixed(2) +
+            " minutes",
+          font: "14px sans-serif",
+          fillColor: Cesium.Color.WHITE,
+          show: false
+        }
+      });
+
+      // California Target
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(
+          fireLongitude,
+          fireLatitude,
+          1500000
+        ),
+        duration: 2
+      });
+
+      console.log(
+        "FireSAT initialized. Orbital period:",
+        (orbitalPeriod / 60).toFixed(2),
+        "minutes"
+      );
+
+      console.log("Camera keyboard controls:");
+      console.log("1 = Track satellite");
+      console.log("2 = Inspect wildfire");
+      console.log("3 = Inspect ground station");
+      console.log("4 = Earth overview");
+    </script>
+  </body>
+</html>
